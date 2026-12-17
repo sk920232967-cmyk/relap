@@ -38,8 +38,18 @@ export function formatINR(amount: number): string {
   return `₹${inrFormatter.format(safe)}`;
 }
 
+export const OFFICIAL_STORE_CONTACT = {
+  whatsapp: '919992369151',
+  email: 'ravi23111996@gmail.com',
+  location: 'Sector 23, NIT Faridabad, Haryana',
+} as const;
+
 export function sanitizeWhatsappNumber(raw: string): string {
-  return raw.replace(/[^0-9]/g, '').slice(0, 15);
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (/^[6-9]\d{9}$/.test(digits)) {
+    return `91${digits}`;
+  }
+  return digits.slice(0, 15);
 }
 
 export function buildWhatsappUrl(
@@ -48,7 +58,7 @@ export function buildWhatsappUrl(
   laptopModel: string,
   price: number
 ): string {
-  const cleanDigits = sanitizeWhatsappNumber(whatsappNumber);
+  const cleanDigits = sanitizeWhatsappNumber(whatsappNumber) || OFFICIAL_STORE_CONTACT.whatsapp;
   const message = `Hello ReLap team, I am interested in the ${laptopBrand} ${laptopModel} listed at ${formatINR(price)}. Is it still available?`;
   return `https://wa.me/${cleanDigits}?text=${encodeURIComponent(message)}`;
 }

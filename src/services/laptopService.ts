@@ -15,7 +15,12 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestoreError';
-import { generateSafeDocId, validateLaptopInput } from '../lib/validation';
+import {
+  generateSafeDocId,
+  OFFICIAL_STORE_CONTACT,
+  sanitizeWhatsappNumber,
+  validateLaptopInput,
+} from '../lib/validation';
 import { LAUNCH_CATALOG_LAPTOPS } from '../data/seedCatalog';
 import type {
   Inquiry,
@@ -31,7 +36,45 @@ function toDate(val: unknown): Date | null {
   return null;
 }
 
+function normalizeSellerContact(
+  id: string,
+  rawWhatsapp: string,
+  rawEmail: string,
+  rawLocation: string
+): { sellerWhatsapp: string; sellerEmail: string; sellerLocation: string } {
+  const cleanWhatsapp = sanitizeWhatsappNumber(rawWhatsapp);
+  const cleanEmail = rawEmail.trim();
+  const cleanLocation = rawLocation.trim();
+
+  const isLegacyPlaceholder =
+    !cleanWhatsapp ||
+    /^(1415|1555|1212|1310|1800|1999|919876543210|919811111111|919800000000)/.test(cleanWhatsapp) ||
+    /kova|technest|example\.com/i.test(cleanEmail) ||
+    (id.startsWith('kova_') && cleanEmail.toLowerCase() !== OFFICIAL_STORE_CONTACT.email);
+
+  if (isLegacyPlaceholder) {
+    return {
+      sellerWhatsapp: OFFICIAL_STORE_CONTACT.whatsapp,
+      sellerEmail: OFFICIAL_STORE_CONTACT.email,
+      sellerLocation: OFFICIAL_STORE_CONTACT.location,
+    };
+  }
+
+  return {
+    sellerWhatsapp: cleanWhatsapp,
+    sellerEmail: cleanEmail.replace(/gamil\.com/i, 'gmail.com') || OFFICIAL_STORE_CONTACT.email,
+    sellerLocation: cleanLocation || OFFICIAL_STORE_CONTACT.location,
+  };
+}
+
 function mapLaptopDoc(id: string, data: Record<string, unknown>): Laptop {
+  const contact = normalizeSellerContact(
+    id,
+    String(data.sellerWhatsapp || ''),
+    String(data.sellerEmail || ''),
+    String(data.sellerLocation || '')
+  );
+
   return {
     id,
     brand: (data.brand as Laptop['brand']) || 'Apple',
@@ -51,9 +94,9 @@ function mapLaptopDoc(id: string, data: Record<string, unknown>): Laptop {
     availability: (data.availability as LaptopAvailability) || 'Available',
     publishStatus: (data.publishStatus as PublishStatus) || 'published',
     featured: Boolean(data.featured),
-    sellerWhatsapp: String(data.sellerWhatsapp || ''),
-    sellerEmail: String(data.sellerEmail || ''),
-    sellerLocation: String(data.sellerLocation || ''),
+    sellerWhatsapp: contact.sellerWhatsapp,
+    sellerEmail: contact.sellerEmail,
+    sellerLocation: contact.sellerLocation,
     createdBy: String(data.createdBy || ''),
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
@@ -222,6 +265,48 @@ export async function deleteLaptopListing(laptopId: string): Promise<void> {
     await deleteDoc(doc(db, 'laptops', laptopId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function bulkUpdateAllLaptopsContact(
+  laptopIds: string[],
+  contact: {
+    sellerWhatsapp: string;
+    sellerEmail: string;
+    sellerLocation: string;
+  }
+): Promise<number> {
+  const cleanWhatsapp = sanitizeWhatsappNumber(contact.sellerWhatsapp);
+  const cleanEmail = contact.sellerEmail.trim().slice(0, 120);
+  const cleanLocation = contact.sellerLocation.trim().slice(0, 80);
+
+  if (!/^[0-9]{7,15}$/.test(cleanWhatsapp)) {
+    throw new Error('Enter a valid WhatsApp number (e.g. 919992369151 or 9992369151).');
+  }
+  if (cleanEmail.length < 5 || !cleanEmail.includes('@')) {
+    throw new Error('Enter a valid seller email address.');
+  }
+  if (cleanLocation.length < 2) {
+    throw new Error('Enter a valid store address.');
+  }
+
+  if (laptopIds.length === 0) return 0;
+
+  const path = 'laptops';
+  try {
+    const batch = writeBatch(db);
+    for (const id of laptopIds) {
+      batch.update(doc(db, 'laptops', id), {
+        sellerWhatsapp: cleanWhatsapp,
+        sellerEmail: cleanEmail,
+        sellerLocation: cleanLocation,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return laptopIds.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

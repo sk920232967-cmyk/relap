@@ -41,9 +41,11 @@ import {
   buildWhatsappUrl,
   calculateDiscountPercentage,
   formatINR,
+  sanitizeWhatsappNumber,
   validateLaptopInput,
 } from '../lib/validation';
 import {
+  bulkUpdateAllLaptopsContact,
   createLaptopListing,
   deleteLaptopListing,
   seedLaunchCatalogToFirestore,
@@ -209,6 +211,7 @@ export function AdminDashboard({
   const [customImageUrl, setCustomImageUrl] = useState('');
   const [uploadingImages, setUploadingImages] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingDefaults, setSavingDefaults] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -521,20 +524,48 @@ export function AdminDashboard({
     }
   };
 
-  const handleSaveDefaults = (e: React.FormEvent) => {
+  const handleSaveDefaults = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSavingDefaults(true);
+    setFeedback(null);
+    const normalizedDefaults: AdminDefaults = {
+      ...defaults,
+      sellerWhatsapp: sanitizeWhatsappNumber(defaults.sellerWhatsapp),
+      sellerEmail: defaults.sellerEmail.trim(),
+      sellerLocation: defaults.sellerLocation.trim(),
+      warranty: defaults.warranty.trim(),
+    };
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(defaults));
+      localStorage.setItem(PREFS_KEY, JSON.stringify(normalizedDefaults));
+      setDefaults(normalizedDefaults);
       setForm((prev) => ({
         ...prev,
-        sellerWhatsapp: defaults.sellerWhatsapp,
-        sellerEmail: defaults.sellerEmail,
-        sellerLocation: defaults.sellerLocation,
-        warranty: defaults.warranty,
+        sellerWhatsapp: normalizedDefaults.sellerWhatsapp,
+        sellerEmail: normalizedDefaults.sellerEmail,
+        sellerLocation: normalizedDefaults.sellerLocation,
+        warranty: normalizedDefaults.warranty,
       }));
-      showToast('success', 'Default store seller settings saved for new listings.');
-    } catch {
-      showToast('error', 'Could not save settings locally.');
+      const updatedCount = await bulkUpdateAllLaptopsContact(
+        laptops.map((item) => item.id),
+        {
+          sellerWhatsapp: normalizedDefaults.sellerWhatsapp,
+          sellerEmail: normalizedDefaults.sellerEmail,
+          sellerLocation: normalizedDefaults.sellerLocation,
+        }
+      );
+      showToast(
+        'success',
+        updatedCount > 0
+          ? `WhatsApp (+${normalizedDefaults.sellerWhatsapp}) & store contact updated across all ${updatedCount} listings!`
+          : 'Default store seller settings saved for new listings.'
+      );
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not update store contact settings.'
+      );
+    } finally {
+      setSavingDefaults(false);
     }
   };
 
@@ -2557,7 +2588,7 @@ export function AdminDashboard({
                       Store Defaults &amp; Seller Contact
                     </h1>
                     <p className="text-xs text-[#556057] mt-0.5">
-                      Pre-filled automatically when creating new laptop posts.
+                      Updates all existing live laptop listings and pre-fills every new post automatically.
                     </p>
                   </div>
 
@@ -2572,6 +2603,7 @@ export function AdminDashboard({
                         onChange={(e) =>
                           setDefaults({ ...defaults, sellerWhatsapp: e.target.value })
                         }
+                        placeholder="919992369151"
                         className="w-full rounded-[8px] border border-[#DCE2D8] px-3 py-2.5 text-sm font-mono text-[#121814] focus:outline-none focus:border-[#3D6B3E]"
                       />
                     </div>
@@ -2614,9 +2646,10 @@ export function AdminDashboard({
 
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-full bg-[#16281C] text-white text-xs font-semibold hover:bg-[#2C4E35] transition-colors"
+                    disabled={savingDefaults}
+                    className="px-5 py-2.5 rounded-full bg-[#16281C] text-white text-xs font-semibold hover:bg-[#2C4E35] disabled:opacity-50 transition-colors"
                   >
-                    Save Store Defaults
+                    {savingDefaults ? 'Updating All Listings...' : 'Save & Apply to All Listings'}
                   </button>
                 </form>
 
