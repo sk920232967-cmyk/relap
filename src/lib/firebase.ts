@@ -11,7 +11,8 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'sk920232967@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'ravi23111996@gmail.com';
+export const ADMIN_PHONE_DIGITS = '9992369151';
 
 async function testConnection() {
   try {

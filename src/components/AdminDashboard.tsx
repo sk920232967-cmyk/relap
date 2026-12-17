@@ -169,6 +169,7 @@ export function AdminDashboard({
     signInWithGoogle,
     signInWithPhonePassword,
     registerWithPhonePassword,
+    setAccountPassword,
     signOutUser,
     clearAuthError,
   } = useAuth();
@@ -180,6 +181,8 @@ export function AdminDashboard({
   const [adminPassword, setAdminPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [phoneAuthBusy, setPhoneAuthBusy] = useState(false);
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
 
   // Admin workspace navigation & search
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
@@ -625,17 +628,17 @@ export function AdminDashboard({
             <form onSubmit={(e) => void handlePhoneAuthSubmit(e)} className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="admin-phone" className="block text-xs font-semibold text-[#121814]">
-                  Admin Phone Number
+                  Admin Phone Number or Email
                 </label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-[#556057] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="admin-phone"
-                    type="tel"
+                    type="text"
                     required
                     value={adminPhone}
                     onChange={(e) => setAdminPhone(e.target.value)}
-                    placeholder="+91 99923 69151"
+                    placeholder="+91 99923 69151 or admin email"
                     className="w-full border border-[#DCE2D8] rounded-[8px] pl-10 pr-3.5 py-2.5 text-sm font-mono text-[#121814] focus:outline-none focus:border-[#2D5A3D]"
                   />
                 </div>
@@ -2628,6 +2631,59 @@ export function AdminDashboard({
                       UID: {user.uid}
                     </p>
                   </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setSavingPassword(true);
+                      setFeedback(null);
+                      try {
+                        await setAccountPassword(newAdminPassword);
+                        setNewAdminPassword('');
+                        showToast(
+                          'success',
+                          'Admin password saved securely in Firebase Auth. You can now sign in with Email & Password.'
+                        );
+                      } catch (err) {
+                        showToast(
+                          'error',
+                          err instanceof Error ? err.message : 'Unable to update password.'
+                        );
+                      } finally {
+                        setSavingPassword(false);
+                      }
+                    }}
+                    className="pt-3 border-t border-[#EFF3EC] space-y-2.5"
+                  >
+                    <label
+                      htmlFor="set-admin-password"
+                      className="block text-xs font-bold text-[#121814]"
+                    >
+                      Set / Update Admin Password
+                    </label>
+                    <p className="text-[11px] text-[#556057]">
+                      Links a password securely to <span className="font-mono">{user.email}</span> in Firebase Auth.
+                    </p>
+                    <div className="flex gap-2">
+                      <input
+                        id="set-admin-password"
+                        type="password"
+                        required
+                        minLength={6}
+                        value={newAdminPassword}
+                        onChange={(e) => setNewAdminPassword(e.target.value)}
+                        placeholder="Enter new password"
+                        className="flex-1 rounded-[8px] border border-[#DCE2D8] px-3 py-2 text-xs text-[#121814] focus:outline-none focus:border-[#3D6B3E]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingPassword}
+                        className="px-4 py-2 rounded-[8px] bg-[#16281C] text-white text-xs font-semibold hover:bg-[#2C4E35] disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {savingPassword ? 'Saving...' : 'Save Password'}
+                      </button>
+                    </div>
+                  </form>
 
                   <div className="space-y-2.5 pt-2">
                     <button

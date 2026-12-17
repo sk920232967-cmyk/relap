@@ -16,7 +16,7 @@ const ROOT_DIR = process.cwd();
 const UPLOADS_DIR = path.resolve(ROOT_DIR, 'uploads');
 const DIST_DIR = path.resolve(ROOT_DIR, 'dist');
 const CONFIG_PATH = path.resolve(ROOT_DIR, 'firebase-applet-config.json');
-const BOOTSTRAPPED_ADMIN_EMAIL = 'sk920232967@gmail.com';
+const BOOTSTRAPPED_ADMIN_EMAIL = 'ravi23111996@gmail.com';
 
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
