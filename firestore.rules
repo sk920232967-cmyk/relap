@@ -1,0 +1,229 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'sk920232967@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: Laptop (verbatim synced with firebase-blueprint.json)
+    function isValidLaptop(data) {
+      return data.keys().hasAll([
+          'brand', 'model', 'price', 'originalPrice', 'ram', 'storage',
+          'processor', 'generation', 'displaySize', 'batteryCondition',
+          'condition', 'warranty', 'description', 'images', 'availability',
+          'publishStatus', 'featured', 'sellerWhatsapp', 'sellerEmail',
+          'sellerLocation', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'brand', 'model', 'price', 'originalPrice', 'ram', 'storage',
+          'processor', 'generation', 'displaySize', 'batteryCondition',
+          'condition', 'warranty', 'description', 'images', 'availability',
+          'publishStatus', 'featured', 'sellerWhatsapp', 'sellerEmail',
+          'sellerLocation', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 32 &&
+        data.brand in ['Apple', 'Dell', 'HP', 'Lenovo', 'ASUS', 'Acer', 'MSI', 'Samsung'] &&
+        data.model is string && data.model.size() >= 2 && data.model.size() <= 120 &&
+        data.price is number && data.price > 0 && data.price <= 2500000 &&
+        data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 3000000 &&
+        data.ram is string && data.ram.size() >= 2 && data.ram.size() <= 32 &&
+        data.storage is string && data.storage.size() >= 2 && data.storage.size() <= 32 &&
+        data.processor is string && data.processor.size() >= 2 && data.processor.size() <= 80 &&
+        data.generation is string && data.generation.size() >= 1 && data.generation.size() <= 60 &&
+        data.displaySize is string && data.displaySize.size() >= 2 && data.displaySize.size() <= 60 &&
+        data.batteryCondition is string && data.batteryCondition.size() >= 2 && data.batteryCondition.size() <= 80 &&
+        data.condition is string && data.condition.size() <= 24 &&
+        data.condition in ['Mint', 'Excellent', 'Very Good', 'Good'] &&
+        data.warranty is string && data.warranty.size() >= 1 && data.warranty.size() <= 120 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 3000 &&
+        data.images is list && data.images.size() >= 1 && data.images.size() <= 8 &&
+        data.images[0] is string && data.images[0].size() >= 1 && data.images[0].size() <= 500 &&
+        data.availability is string && data.availability.size() <= 16 &&
+        data.availability in ['Available', 'Sold'] &&
+        data.publishStatus is string && data.publishStatus.size() <= 16 &&
+        data.publishStatus in ['published', 'draft'] &&
+        data.featured is bool &&
+        data.sellerWhatsapp is string && data.sellerWhatsapp.size() >= 7 && data.sellerWhatsapp.size() <= 20 &&
+        data.sellerWhatsapp.matches('^[0-9]{7,15}$') &&
+        data.sellerEmail is string && data.sellerEmail.size() >= 5 && data.sellerEmail.size() <= 120 &&
+        data.sellerLocation is string && data.sellerLocation.size() >= 2 && data.sellerLocation.size() <= 80 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminUser
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role is string && data.role.size() <= 16 && data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Inquiry (PII isolated)
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'senderEmail', 'senderPhone',
+          'laptopId', 'laptopTitle', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'senderUid', 'senderName', 'senderEmail', 'senderPhone',
+          'laptopId', 'laptopTitle', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 80 &&
+        data.senderEmail is string && data.senderEmail.size() >= 5 && data.senderEmail.size() <= 120 &&
+        data.senderPhone is string && data.senderPhone.size() <= 24 &&
+        data.laptopId is string && (data.laptopId.size() == 0 || isValidId(data.laptopId)) &&
+        data.laptopTitle is string && data.laptopTitle.size() <= 160 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.status is string && data.status.size() <= 16 &&
+        data.status in ['new', 'replied', 'closed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SeedState
+    function isValidSeedState(data) {
+      return data.keys().hasAll(['seededBy', 'seededCount', 'createdAt']) &&
+        data.keys().hasOnly(['seededBy', 'seededCount', 'createdAt']) &&
+        data.seededBy is string && data.seededBy.size() >= 1 && data.seededBy.size() <= 128 &&
+        data.seededBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.seededCount is number && data.seededCount >= 0 && data.seededCount <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    // Collection: /laptops/{laptopId}
+    match /laptops/{laptopId} {
+      allow get: if isValidId(laptopId) && (
+        existing().publishStatus == 'published' || isAdmin()
+      );
+      allow list: if resource.data.publishStatus == 'published' || isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(laptopId) &&
+        isValidLaptop(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() &&
+        isValidId(laptopId) &&
+        isValidLaptop(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() && (
+          // Action: Full listing edit by verified admin
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'brand', 'model', 'price', 'originalPrice', 'ram', 'storage',
+            'processor', 'generation', 'displaySize', 'batteryCondition',
+            'condition', 'warranty', 'description', 'images', 'availability',
+            'publishStatus', 'featured', 'sellerWhatsapp', 'sellerEmail',
+            'sellerLocation', 'updatedAt'
+          ]) ||
+          // Action: Quick toggle availability
+          incoming().diff(existing()).affectedKeys().hasOnly(['availability', 'updatedAt']) ||
+          // Action: Quick toggle publish status
+          incoming().diff(existing()).affectedKeys().hasOnly(['publishStatus', 'updatedAt']) ||
+          // Action: Quick toggle featured status
+          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isValidId(laptopId) && isAdmin();
+    }
+
+    // Collection: /admins/{adminUid}
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (
+        request.auth.uid == adminUid || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(adminUid) && isAdmin() && adminUid != request.auth.uid;
+    }
+
+    // Collection: /inquiries/{inquiryId}
+    match /inquiries/{inquiryId} {
+      allow get: if isVerified() && isValidId(inquiryId) && (
+        existing().senderUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.senderUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().status != 'closed' || isAdmin()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(inquiryId) && isAdmin();
+    }
+
+    // Collection: /metadata/{docId}
+    match /metadata/{docId} {
+      allow get: if isVerified() && isValidId(docId) && isAdmin();
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(docId) &&
+        isValidSeedState(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

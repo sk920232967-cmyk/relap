@@ -1,0 +1,6 @@
+{
+  "name": "KOVA — Certified Refurbished Laptop Marketplace",
+  "description": "Pre-loved, re-powered flagship laptops from Apple, Dell, HP, Lenovo, ASUS, Acer, MSI, and Samsung. Studio-inspected hardware with direct seller WhatsApp access and a secure admin inventory dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

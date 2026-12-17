@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "Laptop": {
+      "title": "Laptop",
+      "description": "A second-hand or certified refurbished laptop listing managed by administrators and displayed on the KOVA marketplace.",
+      "type": "object",
+      "properties": {
+        "brand": {
+          "type": "string",
+          "enum": ["Apple", "Dell", "HP", "Lenovo", "ASUS", "Acer", "MSI", "Samsung"],
+          "maxLength": 32,
+          "minLength": 2,
+          "description": "Laptop manufacturer brand"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Laptop model name"
+        },
+        "price": {
+          "type": "number",
+          "description": "Selling price in INR (₹)"
+        },
+        "originalPrice": {
+          "type": "number",
+          "description": "Original retail price in INR (₹, 0 if not specified)"
+        },
+        "ram": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Memory capacity (e.g. 16GB, 32GB)"
+        },
+        "storage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Storage configuration (e.g. 512GB SSD, 1TB SSD)"
+        },
+        "processor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "CPU model or family"
+        },
+        "generation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Processor generation or release series"
+        },
+        "displaySize": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Screen diagonal size and panel type"
+        },
+        "batteryCondition": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Battery health percentage or cycle count"
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["Mint", "Excellent", "Very Good", "Good"],
+          "maxLength": 24,
+          "description": "Physical cosmetic grade"
+        },
+        "warranty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Included warranty coverage details"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000,
+          "description": "Detailed editorial and technical description"
+        },
+        "images": {
+          "type": "array",
+          "description": "Array of 1 to 8 studio or uploaded image URLs"
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["Available", "Sold"],
+          "maxLength": 16,
+          "description": "Current inventory availability"
+        },
+        "publishStatus": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "maxLength": 16,
+          "description": "Publication visibility state"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the listing is featured on the homepage"
+        },
+        "sellerWhatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9]{7,15}$",
+          "description": "Digits-only international WhatsApp contact number for direct buyer messages"
+        },
+        "sellerEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Public seller inquiry email"
+        },
+        "sellerLocation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Inspection studio city or region"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator who created the listing"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "brand",
+        "model",
+        "price",
+        "originalPrice",
+        "ram",
+        "storage",
+        "processor",
+        "generation",
+        "displaySize",
+        "batteryCondition",
+        "condition",
+        "warranty",
+        "description",
+        "images",
+        "availability",
+        "publishStatus",
+        "featured",
+        "sellerWhatsapp",
+        "sellerEmail",
+        "sellerLocation",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Administrator verified email address"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Administrator display name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16,
+          "description": "Fixed admin role"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of admin provisioning"
+        }
+      },
+      "required": ["email", "displayName", "role", "createdAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Buyer inquiry sent to the KOVA sales team regarding a laptop or general question.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated sender UID"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Buyer full name"
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Buyer email address (PII restricted to owner and admin)"
+        },
+        "senderPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Optional buyer phone or WhatsApp number"
+        },
+        "laptopId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "description": "Related laptop document ID if inquiry is product-specific"
+        },
+        "laptopTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Human-readable laptop title"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500,
+          "description": "Buyer message text"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "replied", "closed"],
+          "maxLength": 16,
+          "description": "Inquiry workflow status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "senderEmail",
+        "senderPhone",
+        "laptopId",
+        "laptopTitle",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeedState": {
+      "title": "SeedState",
+      "description": "Sentinel record preventing duplicate starter catalog imports.",
+      "type": "object",
+      "properties": {
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who ran initial catalog seed"
+        },
+        "seededCount": {
+          "type": "number",
+          "description": "Number of documents imported"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of seeding"
+        }
+      },
+      "required": ["seededBy", "seededCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/laptops/{laptopId}": {
+      "schema": { "$ref": "#/entities/Laptop" },
+      "description": "Publicly readable published laptop listings; full CRUD and draft visibility restricted to verified administrators."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified administrator roster. Readable and writable strictly by existing verified administrators."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Customer inquiries containing PII; isolated to the submitting authenticated user and verified administrators."
+    },
+    "/metadata/{docId}": {
+      "schema": { "$ref": "#/entities/SeedState" },
+      "description": "Admin-only application metadata sentinel documents (e.g. seedState)."
+    }
+  }
+}
