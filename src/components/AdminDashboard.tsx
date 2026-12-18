@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { STUDIO_IMAGES } from '../data/seedCatalog';
+import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   buildWhatsappUrl,
   calculateDiscountPercentage,
@@ -171,6 +172,8 @@ export function AdminDashboard({
     signInWithGoogle,
     signInWithPhonePassword,
     registerWithPhonePassword,
+    resendVerificationEmail,
+    refreshAuthSession,
     setAccountPassword,
     signOutUser,
     clearAuthError,
@@ -183,6 +186,8 @@ export function AdminDashboard({
   const [adminPassword, setAdminPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [phoneAuthBusy, setPhoneAuthBusy] = useState(false);
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
   const [newAdminPassword, setNewAdminPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
@@ -762,8 +767,115 @@ export function AdminDashboard({
     );
   }
 
-  // Authenticated non-admin notice
+  // Authenticated non-admin or unverified admin notice
   if (!isAdmin) {
+    const isUnverifiedAdminAccount =
+      user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() && !user.emailVerified;
+
+    if (isUnverifiedAdminAccount) {
+      return (
+        <div className="min-h-screen bg-[#EAF0E6] flex items-center justify-center px-4 py-16">
+          <div className="max-w-md w-full bg-white border border-[#DCE4D7] rounded-[12px] p-8 sm:p-10 space-y-5">
+            <div className="w-10 h-10 bg-[#EDF6E7] border border-[#C7DFB8] rounded-[8px] flex items-center justify-center text-[#2D5A3D]">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="font-display text-2xl font-bold text-[#121814]">
+                Verify Your Admin Email Once
+              </h1>
+              <p className="text-sm text-[#556057] leading-relaxed">
+                Password login succeeded for{' '}
+                <span className="font-mono text-[#121814]">{user.email}</span>, but Firebase
+                requires one-time email verification before unlocking database write access.
+              </p>
+            </div>
+
+            {verificationNotice && (
+              <div className="p-3 bg-[#EDF6E7] border border-[#C7DFB8] rounded-[8px] text-xs text-[#1E4D24] leading-relaxed">
+                {verificationNotice}
+              </div>
+            )}
+
+            {authError && (
+              <div className="p-3 bg-[#FDF6F6] border border-[#E8CACA] rounded-[8px] text-xs text-[#8B3A3A] leading-relaxed">
+                {authError}
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={verificationBusy}
+                onClick={async () => {
+                  setVerificationBusy(true);
+                  setVerificationNotice(null);
+                  try {
+                    await resendVerificationEmail();
+                    setVerificationNotice(
+                      `Verification link sent to ${user.email}. Open Gmail (check Spam too), click the link, then click "I Verified — Open Admin Panel" below.`
+                    );
+                  } catch (err) {
+                    setVerificationNotice(
+                      err instanceof Error ? err.message : 'Unable to send verification email.'
+                    );
+                  } finally {
+                    setVerificationBusy(false);
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-[10px] bg-[#16281C] text-white text-xs font-semibold hover:bg-[#2C4E35] disabled:opacity-50 transition-colors"
+              >
+                {verificationBusy ? 'Sending...' : '1. Send Verification Link to Gmail'}
+              </button>
+
+              <button
+                type="button"
+                disabled={verificationBusy}
+                onClick={async () => {
+                  setVerificationBusy(true);
+                  setVerificationNotice(null);
+                  const ok = await refreshAuthSession();
+                  if (!ok) {
+                    setVerificationNotice(
+                      'Email is still not verified yet. Please click the verification link in your Gmail inbox first, then click this button again.'
+                    );
+                  }
+                  setVerificationBusy(false);
+                }}
+                className="w-full py-3 px-4 rounded-[10px] bg-[#2D5A3D] text-white text-xs font-semibold hover:bg-[#224730] disabled:opacity-50 transition-colors"
+              >
+                2. I Verified — Open Admin Panel
+              </button>
+
+              <button
+                type="button"
+                onClick={signInWithGoogle}
+                className="w-full py-2.5 px-4 rounded-[10px] border border-[#2D5A3D] text-[#1D4B22] text-xs font-semibold hover:bg-[#EDF6E7] transition-colors"
+              >
+                Or Verify Instantly with Google Sign-In
+              </button>
+            </div>
+
+            <div className="flex gap-3 pt-2 border-t border-[#EFF3EC]">
+              <button
+                type="button"
+                onClick={signOutUser}
+                className="flex-1 py-2.5 px-3 rounded-[10px] border border-[#DCE2D8] text-xs font-semibold text-[#556057] hover:text-[#121814] transition-colors"
+              >
+                Switch Account
+              </button>
+              <button
+                type="button"
+                onClick={onBackToStorefront}
+                className="flex-1 py-2.5 px-3 rounded-[10px] border border-[#DCE2D8] text-xs font-semibold text-[#556057] hover:text-[#121814] transition-colors"
+              >
+                Back to Storefront
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-[#EAF0E6] flex items-center justify-center px-4 py-16">
         <div className="max-w-md w-full bg-white border border-[#DCE4D7] rounded-[12px] p-8 sm:p-10 space-y-6">
@@ -775,8 +887,12 @@ export function AdminDashboard({
               Administrator Privileges Required
             </h1>
             <p className="text-sm text-[#556057] leading-relaxed">
-              You are signed in as <span className="font-mono text-[#121814]">{user.email}</span>{' '}
-              (UID: <span className="font-mono text-xs text-[#121814]">{user.uid}</span>), which does not have administrator write access yet.
+              You are signed in as <span className="font-mono text-[#121814]">{user.email}</span>,
+              which is not the configured Admin account. Please switch to{' '}
+              <span className="font-mono font-semibold text-[#121814]">
+                {BOOTSTRAPPED_ADMIN_EMAIL}
+              </span>{' '}
+              (or phone <span className="font-mono font-semibold text-[#121814]">9992369151</span>).
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">

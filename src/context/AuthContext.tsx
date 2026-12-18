@@ -4,6 +4,7 @@ import {
   createUserWithEmailAndPassword,
   linkWithCredential,
   onAuthStateChanged,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -28,6 +29,8 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   signInWithPhonePassword: (identifier: string, password: string) => Promise<void>;
   registerWithPhonePassword: (identifier: string, password: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  refreshAuthSession: () => Promise<boolean>;
   setAccountPassword: (newPassword: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   clearAuthError: () => void;
@@ -44,7 +47,11 @@ function normalizeIdentifierToAuthEmail(identifier: string): string {
   if (digits.length < 10 || digits.length > 15) {
     throw new Error('Enter a valid email or 10 to 15 digit phone number (e.g. 9992369151).');
   }
-  if (digits === ADMIN_PHONE_DIGITS || digits === `91${ADMIN_PHONE_DIGITS}`) {
+  if (
+    digits === ADMIN_PHONE_DIGITS ||
+    digits === `0${ADMIN_PHONE_DIGITS}` ||
+    digits === `91${ADMIN_PHONE_DIGITS}`
+  ) {
     return BOOTSTRAPPED_ADMIN_EMAIL;
   }
   return `${digits}@phone.relap.in`;
@@ -52,6 +59,16 @@ function normalizeIdentifierToAuthEmail(identifier: string): string {
 
 function mapFirebaseAuthError(error: unknown): string {
   const code = (error as { code?: string })?.code || '';
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `Domain "${host}" is not authorized in Firebase yet. Open Firebase Console → Authentication → Settings → Authorized domains, add "${host}", and try again.`;
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Browser blocked the Google sign-in popup. Please allow popups for this site and click Sign in with Google again.';
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Google sign-in popup was closed before completing login. Please try again.';
+  }
   if (code === 'auth/operation-not-allowed') {
     return 'Password login requires enabling the Email/Password sign-in provider in Firebase Console (Authentication → Sign-in method → Email/Password). You can also sign in right now with Google.';
   }
@@ -60,10 +77,10 @@ function mapFirebaseAuthError(error: unknown): string {
     code === 'auth/wrong-password' ||
     code === 'auth/user-not-found'
   ) {
-    return 'Incorrect phone/email or password. Check your details or switch to Create Account.';
+    return 'Incorrect phone/email or password. Check your details, click "First time? Create Phone Login", or sign in with Google.';
   }
   if (code === 'auth/email-already-in-use' || code === 'auth/provider-already-linked') {
-    return 'A password login is already linked to this account. Use Sign In instead.';
+    return 'An account already exists for this email/phone. Switch to "Sign In" or use "Google Account" to sign in.';
   }
   if (code === 'auth/requires-recent-login') {
     return 'For security, please sign out and sign in again before changing your password.';
@@ -72,9 +89,28 @@ function mapFirebaseAuthError(error: unknown): string {
     return 'Password must be at least 6 characters long.';
   }
   if (code === 'auth/too-many-requests') {
-    return 'Too many attempts. Please wait a moment and try again.';
+    return 'Too many attempts. Please wait a minute and try again.';
   }
   return error instanceof Error ? error.message : 'Unable to complete sign-in.';
+}
+
+async function resolveAdminAccess(nextUser: User | null): Promise<boolean> {
+  if (!nextUser) return false;
+  if (
+    nextUser.emailVerified &&
+    nextUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+  ) {
+    return true;
+  }
+  if (!nextUser.emailVerified) {
+    return false;
+  }
+  try {
+    const adminSnap = await getDoc(doc(db, 'admins', nextUser.uid));
+    return adminSnap.exists();
+  } catch {
+    return false;
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -96,22 +132,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (
-        nextUser.emailVerified &&
-        nextUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
-      ) {
-        setIsAdmin(true);
-        setAdminCheckLoading(false);
-        setAuthReady(true);
-        return;
-      }
-
       setAdminCheckLoading(true);
       try {
-        const adminSnap = await getDoc(doc(db, 'admins', nextUser.uid));
-        setIsAdmin(adminSnap.exists());
-      } catch {
-        setIsAdmin(false);
+        const granted = await resolveAdminAccess(nextUser);
+        setIsAdmin(granted);
       } finally {
         setAdminCheckLoading(false);
         setAuthReady(true);
@@ -150,9 +174,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (password.length < 6) {
         throw new Error('Password must be at least 6 characters.');
       }
-      await createUserWithEmailAndPassword(auth, authEmail, password);
+      const cred = await createUserWithEmailAndPassword(auth, authEmail, password);
+      if (cred.user && !cred.user.emailVerified) {
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // Non-fatal: user can also click Resend Verification Email on the verification screen
+        }
+      }
     } catch (error) {
       setAuthError(mapFirebaseAuthError(error));
+    }
+  };
+
+  const resendVerificationEmail = async () => {
+    const current = auth.currentUser;
+    if (!current) {
+      throw new Error('Please sign in first.');
+    }
+    try {
+      await sendEmailVerification(current);
+    } catch (error) {
+      throw new Error(mapFirebaseAuthError(error));
+    }
+  };
+
+  const refreshAuthSession = async (): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    setAdminCheckLoading(true);
+    try {
+      await current.reload();
+      await current.getIdToken(true);
+      const refreshed = auth.currentUser;
+      setUser(refreshed);
+      const granted = await resolveAdminAccess(refreshed);
+      setIsAdmin(granted);
+      return granted;
+    } catch (error) {
+      setAuthError(mapFirebaseAuthError(error));
+      return false;
+    } finally {
+      setAdminCheckLoading(false);
     }
   };
 
@@ -201,6 +264,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signInWithPhonePassword,
         registerWithPhonePassword,
+        resendVerificationEmail,
+        refreshAuthSession,
         setAccountPassword,
         signOutUser,
         clearAuthError,
